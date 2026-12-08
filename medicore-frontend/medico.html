@@ -2,120 +2,200 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MediCore - Panel Médico</title>
     <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-    <div class="app-container">
-        <!-- Menú Lateral Navigacional -->
-        <aside class="sidebar">
-            <div class="brand">MediCore</div>
-            <nav>
-                <button id="nav-consulta" class="active" onclick="switchTab('consulta')">Consulta</button>
-                <button id="nav-receta" onclick="switchTab('receta')">Receta</button>
-                <button id="nav-historial" onclick="switchTab('historial')">Historial</button>
-            </nav>
-        </aside>
+    <!-- Contenedor de Notificaciones Toast -->
+    <div id="toast-container" class="toast-container"></div>
 
-        <!-- Área de Trabajo -->
-        <main class="main-content">
-            <div class="header-user">
-                <span>Dra. Elena Pérez · Médico &nbsp;</span>
-                <span class="user-pill" id="paciente-actual">Paciente: Ana Torres Núñez</span>
+    <div class="app-container">
+        <!-- Menú Lateral -->
+        <aside class="sidebar">
+            <div>
+                <div class="brand" style="display: flex; align-items: center; gap: 8px;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="var(--accent)" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M19 3H5C3.89 3 3 3.89 3 5V19C3 20.11 3.89 21 5 21H19C20.11 21 21 20.11 21 19V5C21 3.89 20.11 3 19 3ZM17 13H13V17H11V13H7V11H11V7H13V11H17V13Z" />
+                    </svg>
+                    MediCore
+                </div>
+                <nav>
+                    <button id="nav-consulta" class="active" onclick="switchTab('consulta')">
+                        🩺 Consulta Médica
+                    </button>
+                    <button id="nav-receta" onclick="switchTab('receta')">
+                        💊 Receta Electrónica
+                    </button>
+                    <button id="nav-historial" onclick="switchTab('historial')">
+                        📋 Historial Clínico
+                    </button>
+                </nav>
             </div>
 
-            <!-- TAB 1: REGISTRO DE CONSULTA (HU6) -->
+            <div>
+                <button onclick="cerrarSesion()" style="width: 100%; background: transparent; border: none; color: #f87171; padding: 12px 16px; text-align: left; font-size: 15px; border-radius: 8px; cursor: pointer; transition: background 0.2s ease;">
+                    🚪 Cerrar sesión
+                </button>
+            </div>
+        </aside>
+
+        <!-- Área de Trabajo Principal -->
+        <main class="main-content">
+            <!-- Encabezado de Usuario y Paciente Activo -->
+            <div class="header-user">
+                <span id="nombre-medico-header" class="user-pill" style="margin-right: 12px;">Dra. Elena Pérez · Médico</span>
+            </div>
+
+            <!-- SELECTOR DINÁMICO DE PACIENTE EN ATENCIÓN (HU6, HU7, HU12) -->
+            <div class="card" style="margin-bottom: 24px; border-left: 4px solid var(--accent); padding: 18px 24px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+                    <div style="flex: 1; min-width: 280px;">
+                        <label for="select-paciente" style="font-weight: 700; font-size: 13px; color: var(--text-muted); display: block; margin-bottom: 6px;">
+                            PACIENTE EN ATENCIÓN CLÍNICA:
+                        </label>
+                        <select id="select-paciente" class="form-control" onchange="seleccionarPaciente(this.value)" style="font-size: 14px; font-weight: 500;">
+                            <option value="">-- Seleccionar paciente registrado --</option>
+                        </select>
+                    </div>
+
+                    <!-- Ficha Resumen del Paciente Activo -->
+                    <div id="ficha-paciente-activo" style="display: none; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 8px 16px; border-radius: 8px;">
+                        <div style="font-size: 14px; font-weight: 700; color: #166534;" id="info-paciente-nombre">-</div>
+                        <div style="font-size: 12px; color: #15803d; margin-top: 2px;">
+                            Exp: <strong id="info-paciente-exp">-</strong> · Edad: <span id="info-paciente-edad">-</span> · Seguro: <span id="info-paciente-seguro" class="badge badge-normal" style="font-size: 11px;">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========================================================= -->
+            <!-- TAB 1: REGISTRO DE CONSULTA MÉDICA (HU6)                  -->
+            <!-- ========================================================= -->
             <section id="tab-consulta">
-                <h2>Consulta médica</h2>
-                <br>
+                <div style="margin-bottom: 20px;">
+                    <h2>Registro de Consulta Médica</h2>
+                    <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">Captura de signos vitales, diagnóstico clínico y plan de tratamiento</p>
+                </div>
+
                 <form id="form-consulta" onsubmit="guardarConsulta(event)">
-                    <div class="card">
-                        <h3>Signos vitales</h3>
-                        <br>
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;">
+                    <!-- Signos Vitales (Validación numérica - HU6) -->
+                    <div class="card" style="margin-bottom: 20px;">
+                        <h3 style="font-size: 16px; margin-bottom: 16px; color: var(--accent); display: flex; align-items: center; gap: 8px;">
+                            💓 Signos Vitales
+                        </h3>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px;">
                             <div class="form-group">
-                                <label>Temp. (°C)</label>
-                                <input type="number" step="0.1" id="temp" class="form-control" placeholder="36.8" required>
+                                <label for="temp">Temperatura (°C) *</label>
+                                <input type="number" step="0.1" min="34" max="43" id="temp" class="form-control" placeholder="Ej. 36.8" required>
+                                <small style="color: var(--text-muted); font-size: 11px;">Rango: 34.0 a 43.0 °C</small>
                             </div>
                             <div class="form-group">
-                                <label>Presión</label>
-                                <input type="text" id="presion" class="form-control" placeholder="120/80" required>
+                                <label for="presion">Presión Arterial (mmHg) *</label>
+                                <input type="text" id="presion" class="form-control" placeholder="Ej. 120/80" pattern="^\d{2,3}/\d{2,3}$" title="Formato ej: 120/80" required>
+                                <small style="color: var(--text-muted); font-size: 11px;">Formato sistólica/diastólica</small>
                             </div>
                             <div class="form-group">
-                                <label>Peso (kg)</label>
-                                <input type="number" step="0.1" id="peso" class="form-control" placeholder="62" required>
+                                <label for="peso">Peso (kg) *</label>
+                                <input type="number" step="0.1" min="1" max="350" id="peso" class="form-control" placeholder="Ej. 62.5" required>
+                                <small style="color: var(--text-muted); font-size: 11px;">Rango: 1.0 a 350.0 kg</small>
                             </div>
                             <div class="form-group">
-                                <label>Pulso</label>
-                                <input type="number" id="pulso" class="form-control" placeholder="76" required>
+                                <label for="pulso">Pulso (lpm) *</label>
+                                <input type="number" min="30" max="220" id="pulso" class="form-control" placeholder="Ej. 76" required>
+                                <small style="color: var(--text-muted); font-size: 11px;">Rango: 30 a 220 lpm</small>
                             </div>
                         </div>
                     </div>
 
+                    <!-- Nota Clínica y Diagnóstico Obligatorio (HU6) -->
                     <div class="card">
-                        <div class="form-group">
-                            <label>Diagnóstico *</label>
-                            <input type="text" id="diagnostico" class="form-control" placeholder="Ej. Rinitis alérgica" required>
+                        <div class="form-group" style="margin-bottom: 16px;">
+                            <label for="diagnostico" style="font-weight: 600;">Diagnóstico Clínico *</label>
+                            <input type="text" id="diagnostico" class="form-control" placeholder="Ej. Faringoamigdalitis aguda bacteriana, Rinitis alérgica..." required>
+                            <small style="color: var(--text-muted); font-size: 11px;">El diagnóstico es obligatorio para registrar la nota médica.</small>
                         </div>
-                        <div class="form-group">
-                            <label>Tratamiento</label>
-                            <textarea id="tratamiento" class="form-control" rows="3" placeholder="Ej. Antihistamínico por 5 días"></textarea>
+
+                        <div class="form-group" style="margin-bottom: 20px;">
+                            <label for="tratamiento" style="font-weight: 600;">Plan de Tratamiento / Indicaciones Generales</label>
+                            <textarea id="tratamiento" class="form-control" rows="3" placeholder="Recomendaciones generales, reposo, medidas higiénico-dietéticas..."></textarea>
                         </div>
-                        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 16px;">
-                            <button type="submit" class="btn btn-secondary">Guardar consulta</button>
-                            <button type="button" class="btn btn-primary" onclick="switchTab('receta')">Emitir receta</button>
+
+                        <div style="display: flex; justify-content: flex-end; gap: 12px; border-top: 1px solid var(--border-color); padding-top: 16px;">
+                            <button type="submit" class="btn btn-secondary">Guardar Consulta</button>
+                            <button type="button" class="btn btn-primary" onclick="guardarYEmitirReceta(event)">Guardar y Emitir Receta 💊</button>
                         </div>
                     </div>
                 </form>
             </section>
 
-            <!-- TAB 2: RECETA ELECTRÓNICA (HU7) -->
+            <!-- ========================================================= -->
+            <!-- TAB 2: EMISIÓN DE RECETA ELECTRÓNICA (HU7)                -->
+            <!-- ========================================================= -->
             <section id="tab-receta" style="display: none;">
-                <h2>Receta electrónica</h2>
-                <br>
+                <div style="margin-bottom: 20px;">
+                    <h2>Emisión de Receta Médica Electrónica</h2>
+                    <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">Prescribe medicamentos del catálogo oficial para surtido directo en farmacia</p>
+                </div>
+
+                <!-- Banner de Vinculación de Consulta -->
+                <div id="banner-consulta-vinculada" style="background: #eff6ff; border: 1px solid #bfdbfe; padding: 12px 18px; border-radius: 8px; margin-bottom: 20px; font-size: 13px; color: #1e40af;">
+                    ℹ️ Esta receta se vinculará a la consulta actual (<strong id="texto-id-consulta">Pendiente de guardar consulta</strong>) para el paciente <strong id="texto-paciente-receta">-</strong>.
+                </div>
+
                 <div class="card">
-                    <div class="form-group">
-                        <label>Medicamento del catálogo</label>
+                    <!-- Selector de Medicamento desde Inventario (HU7) -->
+                    <div class="form-group" style="margin-bottom: 20px;">
+                        <label for="select-medicamento" style="font-weight: 600;">Seleccionar Medicamento del Catálogo</label>
                         <select id="select-medicamento" class="form-control" onchange="agregarMedicamentoFila()">
-                            <option value="">-- Seleccionar medicamento --</option>
-                            <option value="1">Paracetamol 500 mg</option>
-                            <option value="2">Loratadina 10 mg</option>
-                            <option value="3">Amoxicilina 500 mg</option>
+                            <option value="">-- Cargar catálogo de farmacia... --</option>
                         </select>
+                        <small style="color: var(--text-muted); font-size: 11px;">Medicamentos obtenidos directamente del inventario central de farmacia.</small>
                     </div>
 
-                    <table class="table-custom">
+                    <!-- Tabla de Medicamentos Prescritos -->
+                    <table class="table-custom" style="margin-bottom: 20px;">
                         <thead>
                             <tr>
                                 <th>Medicamento</th>
-                                <th>Dosis</th>
-                                <th>Días</th>
-                                <th>Acción</th>
+                                <th style="width: 250px;">Dosis / Posología</th>
+                                <th style="width: 110px;">Días</th>
+                                <th style="width: 110px;">Cant. Solicitada</th>
+                                <th style="text-align: right; width: 100px;">Acción</th>
                             </tr>
                         </thead>
                         <tbody id="tabla-receta-body">
-                            <!-- Filas dinámicas agregadas por JS -->
+                            <!-- Filas dinámicas generadas por JS -->
                         </tbody>
                     </table>
 
-                    <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;">
-                        <button class="btn btn-secondary" onclick="switchTab('consulta')">Cancelar</button>
-                        <button class="btn btn-primary" onclick="emitirRecetaFinal()">Emitir receta</button>
+                    <div style="display: flex; justify-content: flex-end; gap: 12px; border-top: 1px solid var(--border-color); padding-top: 16px;">
+                        <button type="button" class="btn btn-secondary" onclick="switchTab('consulta')">Volver a Consulta</button>
+                        <button type="button" class="btn btn-primary" onclick="emitirRecetaFinal()">Emitir Receta a Farmacia 🚀</button>
                     </div>
                 </div>
             </section>
 
-            <!-- TAB 3: HISTORIAL CLÍNICO (HU12) -->
+            <!-- ========================================================= -->
+            <!-- TAB 3: CONSULTAR HISTORIAL CLÍNICO (HU12)                 -->
+            <!-- ========================================================= -->
             <section id="tab-historial" style="display: none;">
-                <h2>Historial clínico</h2>
-                <br>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <h2>Historial Clínico del Paciente</h2>
+                        <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">Consultas previas, signos vitales históricos, notas médicas y recetas emitidas</p>
+                    </div>
+                    <button class="btn btn-secondary" onclick="cargarHistorial()">🔄 Actualizar Historial</button>
+                </div>
+
                 <div id="historial-container">
-                    <!-- Tarjetas de historial dinámicas -->
+                    <!-- Tarjetas cronológicas generadas dinámicamente por JS -->
                 </div>
             </section>
         </main>
     </div>
 
+    <!-- Script del Módulo Médico -->
     <script src="js/medico.js"></script>
 </body>
 </html>

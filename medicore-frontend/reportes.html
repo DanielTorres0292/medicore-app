@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediCore - Reportes de Citas e Ingresos</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="js/rbac.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @media print {
+            .sidebar, .no-print { display: none !important; }
+            .main-content { padding: 0 !important; width: 100% !important; }
+            .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Menú Lateral Unificado (Roles: Administrador / Facturación) -->
+        <aside class="sidebar">
+            <div>
+                <div class="brand" style="display: flex; align-items: center; gap: 8px;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="var(--accent)" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M19 3H5C3.89 3 3 3.89 3 5V19C3 20.11 3.89 21 5 21H19C20.11 21 21 20.11 21 19V5C21 3.89 20.11 3 19 3ZM17 13H13V17H11V13H7V11H11V7H13V11H17V13Z" />
+                    </svg>
+                    MediCore
+                </div>
+                <nav id="sidebar-nav-reportes">
+                    <!-- Opciones exclusivas de Administrador (mismo orden que admin.html) -->
+                    <button id="nav-link-admin-rep" style="display: none;" onclick="window.location.href='admin.html#usuarios'">👥 Usuarios y Roles</button>
+                    <button id="nav-link-auditoria-rep" style="display: none;" onclick="window.location.href='admin.html#auditoria'">🛡️ Bitácora de Roles</button>
+
+                    <!-- Opciones compartidas Administrador / Facturación -->
+                    <button id="nav-facturacion" onclick="window.location.href='facturacion.html'">🧾 Facturación y Cobros</button>
+                    <button id="nav-reportes" class="active" onclick="window.location.href='reportes.html'">📊 Reportes de Ingresos</button>
+                </nav>
+            </div>
+
+            <div>
+                <button onclick="cerrarSesion()" style="width: 100%; background: transparent; border: none; color: #f87171; padding: 12px 16px; text-align: left; font-size: 15px; border-radius: 8px; cursor: pointer; transition: background 0.2s ease;">
+                    🚪 Cerrar sesión
+                </button>
+            </div>
+        </aside>
+
+        <!-- Área Principal -->
+        <main class="main-content">
+            <div class="header-user no-print">
+                <span id="nombre-reporte-header" class="user-pill">Reportes · MediCore</span>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+                <div>
+                    <h2>Reportes de Citas e Ingresos Clínicos</h2>
+                    <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">Indicadores operativos y financieros cobrados por rango de fechas</p>
+                </div>
+                <div class="no-print" style="display: flex; gap: 10px;">
+                    <button type="button" class="btn btn-secondary" onclick="exportarReporteCSV()">📥 Exportar CSV</button>
+                    <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ Imprimir Resumen</button>
+                </div>
+            </div>
+
+            <!-- Filtro por Rango de Fechas (CA-14.1) -->
+            <div class="card no-print" style="margin-bottom: 20px; padding: 18px 24px;">
+                <form onsubmit="generarReporteIngresos(event)" style="display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap;">
+                    <div class="form-group" style="margin-bottom: 0; min-width: 190px;">
+                        <label for="rep-fecha-inicio">Fecha de Inicio *</label>
+                        <input type="date" id="rep-fecha-inicio" class="form-control" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0; min-width: 190px;">
+                        <label for="rep-fecha-fin">Fecha de Fin *</label>
+                        <input type="date" id="rep-fecha-fin" class="form-control" required>
+                    </div>
+                    <button type="submit" id="btn-consultar-reporte" class="btn btn-primary">Consultar Periodo</button>
+                    <button type="button" class="btn btn-secondary" onclick="establecerMesActual()">Mes Actual</button>
+                </form>
+            </div>
+
+            <!-- KPIs de Citas y Consultas (CA-14.2) -->
+            <h3 style="font-size: 15px; color: var(--text-muted); margin-bottom: 12px;">Actividad Clínica: Citas y Consultas</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px;">
+                <div class="card" style="margin-bottom: 0; padding: 18px; border-left: 4px solid #10b981;">
+                    <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Citas Atendidas</span>
+                    <h3 id="kpi-citas-atendidas" style="font-size: 26px; color: #059669; margin-top: 6px;">0</h3>
+                </div>
+                <div class="card" style="margin-bottom: 0; padding: 18px; border-left: 4px solid #ef4444;">
+                    <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Citas Canceladas</span>
+                    <h3 id="kpi-citas-canceladas" style="font-size: 26px; color: #dc2626; margin-top: 6px;">0</h3>
+                </div>
+                <div class="card" style="margin-bottom: 0; padding: 18px; border-left: 4px solid #3b82f6;">
+                    <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Citas Programadas</span>
+                    <h3 id="kpi-citas-programadas" style="font-size: 26px; color: #1d4ed8; margin-top: 6px;">0</h3>
+                </div>
+                <div class="card" style="margin-bottom: 0; padding: 18px; border-left: 4px solid var(--accent);">
+                    <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Consultas Realizadas</span>
+                    <h3 id="kpi-total-consultas" style="font-size: 26px; color: var(--accent); margin-top: 6px;">0</h3>
+                </div>
+            </div>
+
+            <!-- KPIs de Ingresos Cobrados por Origen (CA-14.3, CA-14.4) -->
+            <h3 style="font-size: 15px; color: var(--text-muted); margin-bottom: 12px;">Ingresos Efectivamente Cobrados por Origen</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;">
+                <div class="card" style="margin-bottom: 0; padding: 18px; border-left: 4px solid #0284c7;">
+                    <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Ingresos por Consultas Médicas</span>
+                    <h3 id="kpi-ingresos-consultas" style="font-size: 26px; color: #0369a1; margin-top: 6px;">$0.00</h3>
+                </div>
+                <div class="card" style="margin-bottom: 0; padding: 18px; border-left: 4px solid #d97706;">
+                    <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Ingresos por Venta de Medicamentos</span>
+                    <h3 id="kpi-ingresos-medicamentos" style="font-size: 26px; color: #b45309; margin-top: 6px;">$0.00</h3>
+                </div>
+                <div class="card" style="margin-bottom: 0; padding: 18px; border-left: 4px solid #059669; background: #f0fdf4;">
+                    <span style="font-size: 13px; color: #166534; font-weight: 700;">Total General de Ingresos Cobrados</span>
+                    <h3 id="kpi-total-ingresos" style="font-size: 28px; color: #15803d; margin-top: 6px;">$0.00</h3>
+                </div>
+                <div class="card" style="margin-bottom: 0; padding: 18px; border-left: 4px solid #64748b;">
+                    <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Facturado / Saldo Pendiente</span>
+                    <div id="kpi-facturado-saldo" style="font-size: 15px; font-weight: 600; color: var(--text-primary); margin-top: 10px;">$0.00 / $0.00</div>
+                </div>
+            </div>
+
+            <!-- Gráficas Analíticas del Periodo -->
+            <h3 style="font-size: 15px; color: var(--text-muted); margin-bottom: 12px;">Análisis Gráfico del Periodo</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-bottom: 24px;">
+                <div class="card" style="margin-bottom: 0; padding: 20px;">
+                    <h4 style="font-size: 14px; margin-bottom: 12px;">Distribución de Ingresos ($)</h4>
+                    <div style="position: relative; height: 230px;">
+                        <canvas id="chart-ingresos-origen"></canvas>
+                    </div>
+                </div>
+                <div class="card" style="margin-bottom: 0; padding: 20px;">
+                    <h4 style="font-size: 14px; margin-bottom: 12px;">Actividad de Citas por Estado</h4>
+                    <div style="position: relative; height: 230px;">
+                        <canvas id="chart-estado-citas"></canvas>
+                    </div>
+                </div>
+                <div class="card" style="margin-bottom: 0; padding: 20px;">
+                    <h4 style="font-size: 14px; margin-bottom: 12px;">Ingresos Cobrados por Fecha ($)</h4>
+                    <div style="position: relative; height: 230px;">
+                        <canvas id="chart-tendencia-ingresos"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Desglose de Ingresos -->
+            <div class="card" style="margin-bottom: 24px;">
+                <h3 style="margin-bottom: 12px;">Desglose de Ingresos Cobrados en el Periodo</h3>
+                <table class="table-custom" style="font-size: 13px;">
+                    <thead>
+                        <tr>
+                            <th>Referencia</th>
+                            <th>Fecha</th>
+                            <th>Paciente</th>
+                            <th>Origen</th>
+                            <th>Método</th>
+                            <th>Consultas ($)</th>
+                            <th>Medicamentos ($)</th>
+                            <th style="text-align: right;">Total Cobrado ($)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-reporte-ingresos-body"></tbody>
+                </table>
+            </div>
+
+            <!-- Desglose de Citas -->
+            <div class="card">
+                <h3 style="margin-bottom: 12px;">Desglose de Citas Médicas en el Periodo</h3>
+                <table class="table-custom" style="font-size: 13px;">
+                    <thead>
+                        <tr>
+                            <th>Folio</th>
+                            <th>Fecha</th>
+                            <th>Hora</th>
+                            <th>Paciente</th>
+                            <th>Médico</th>
+                            <th>Motivo</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-reporte-citas-body"></tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <div id="toast-container" class="toast-container no-print"></div>
+    <script src="js/reportes.js"></script>
+    <script>
+        // Sincroniza la visibilidad de los enlaces de Administrador si reportes.js muestra nav-link-admin-rep
+        document.addEventListener('DOMContentLoaded', () => {
+            const btnAdminRep = document.getElementById('nav-link-admin-rep');
+            const btnAuditoriaRep = document.getElementById('nav-link-auditoria-rep');
+            if (btnAdminRep && btnAdminRep.style.display !== 'none' && btnAuditoriaRep) {
+                btnAdminRep.style.display = 'flex';
+                btnAuditoriaRep.style.display = 'flex';
+            }
+        });
+    </script>
+</body>
+</html>

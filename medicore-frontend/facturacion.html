@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediCore - Módulo de Facturación y Cobros</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #modal-exito-pago, #modal-exito-pago * {
+                visibility: visible;
+            }
+            #modal-exito-pago {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white;
+                display: block !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Menú Lateral -->
+        <aside class="sidebar">
+            <div>
+                <div class="brand" style="display: flex; align-items: center; gap: 8px;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="var(--accent)" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M19 3H5C3.89 3 3 3.89 3 5V19C3 20.11 3.89 21 5 21H19C20.11 21 21 20.11 21 19V5C21 3.89 20.11 3 19 3ZM17 13H13V17H11V13H7V11H11V7H13V11H17V13Z" />
+                    </svg>
+                    MediCore
+                </div>
+                <nav>
+                    <button id="nav-todas" class="active" onclick="switchFiltro('todas')">Todas las Cuentas</button>
+                    <button id="nav-pendientes" onclick="switchFiltro('pendientes')">Pendientes de Pago</button>
+                    <button id="nav-pagadas" onclick="switchFiltro('pagadas')">Cuentas Liquidadas</button>
+                </nav>
+            </div>
+
+            <div>
+                <button onclick="cerrarSesion()" style="width: 100%; background: transparent; border: none; color: #f87171; padding: 12px 16px; text-align: left; font-size: 15px; border-radius: 8px; cursor: pointer; transition: background 0.2s ease;">
+                    Cerrar sesión
+                </button>
+            </div>
+        </aside>
+
+        <!-- Área Principal -->
+        <main class="main-content">
+            <!-- Encabezado de Usuario -->
+            <div class="header-user">
+                <span id="nombre-caja-header">Caja / Cobros · Facturación</span>
+            </div>
+
+            <!-- Sección de Facturación -->
+            <section id="tab-facturacion">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <h2>Caja y Facturación Clínica</h2>
+                        <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">Control de cuentas de pacientes, cobro de consultas y medicamentos</p>
+                    </div>
+                </div>
+
+                <!-- Resumen de Métricas de Caja -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px;">
+                    <div class="card" style="margin-bottom: 0; padding: 18px; border-left: 4px solid #ef4444;">
+                        <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Saldo Total por Cobrar</span>
+                        <h3 id="stat-por-cobrar" style="font-size: 26px; color: #dc2626; margin-top: 6px;">$0.00</h3>
+                    </div>
+                    <div class="card" style="margin-bottom: 0; padding: 18px; border-left: 4px solid #f59e0b;">
+                        <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Cuentas Pendientes</span>
+                        <h3 id="stat-pendientes" style="font-size: 26px; color: #d97706; margin-top: 6px;">0</h3>
+                    </div>
+                    <div class="card" style="margin-bottom: 0; padding: 18px; border-left: 4px solid #10b981;">
+                        <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Cuentas Liquidadas</span>
+                        <h3 id="stat-pagadas" style="font-size: 26px; color: #059669; margin-top: 6px;">0</h3>
+                    </div>
+                </div>
+
+                <!-- Buscador y Filtro -->
+                <div class="card" style="margin-bottom: 16px; padding: 16px 24px;">
+                    <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 260px;">
+                            <input type="text" id="input-busqueda" class="form-control" placeholder="🔍 Buscar por folio (#1), paciente o expediente (Ej. Ana, EXP-0012)..." oninput="filtrarFacturas()">
+                        </div>
+                        <div style="display: flex; gap: 8px;">
+                            <select id="select-filtro-estado" class="form-control" style="width: auto; cursor: pointer;" onchange="switchFiltro(this.value)">
+                                <option value="todas">Todos los estados</option>
+                                <option value="pendientes">Solo Pendientes</option>
+                                <option value="pagadas">Solo Pagadas</option>
+                            </select>
+                            <button class="btn btn-secondary" onclick="cargarFacturas()" title="Actualizar lista">
+                                Actualizar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabla de Facturas -->
+                <div class="card">
+                    <table class="table-custom">
+                        <thead>
+                            <tr>
+                                <th>Folio</th>
+                                <th>Fecha Emisión</th>
+                                <th>Paciente / Expediente</th>
+                                <th>Médico</th>
+                                <th>Consulta ($)</th>
+                                <th>Farmacia ($)</th>
+                                <th>Total ($)</th>
+                                <th>Saldo Pendiente ($)</th>
+                                <th>Estado</th>
+                                <th style="text-align: right;">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-facturas-body">
+                            <!-- Datos dinámicos -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL DE REGISTRO DE PAGO / COBRO -->
+    <div id="modal-cobro" class="modal-overlay">
+        <div class="modal-content">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h3 id="modal-cobro-titulo">Registrar Cobro</h3>
+                <button type="button" onclick="cerrarModalCobro()" style="background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-muted);">&times;</button>
+            </div>
+
+            <!-- Banner de Alerta / Error en Modal -->
+            <div id="cobro-error-banner" class="form-alert form-alert-error"></div>
+
+            <!-- Resumen de la Factura -->
+            <div style="background: var(--bg-main); padding: 14px; border-radius: 8px; margin-bottom: 20px;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                    <span style="color: var(--text-muted); font-size: 13px;">Paciente:</span>
+                    <strong id="modal-paciente-nombre" style="font-size: 13px;">-</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                    <span style="color: var(--text-muted); font-size: 13px;">Total de la cuenta:</span>
+                    <strong id="modal-total-monto" style="font-size: 13px;">$0.00</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 6px; border-top: 1px dashed var(--border-color);">
+                    <span style="color: #dc2626; font-weight: 600; font-size: 14px;">Saldo pendiente:</span>
+                    <span id="modal-saldo-monto" style="color: #dc2626; font-size: 18px; font-weight: bold;">$0.00</span>
+                </div>
+            </div>
+
+            <!-- Formulario de Cobro -->
+            <form id="form-cobro" onsubmit="procesarCobro(event)">
+                <input type="hidden" id="cobro-id-factura">
+
+                <!-- Monto a Abonar -->
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <label for="cobro-monto" style="margin-bottom: 0;">Monto a cobrar / abonar ($) *</label>
+                        <button type="button" onclick="asignarPagoTotal()" style="background: none; border: none; color: var(--accent); font-size: 12px; cursor: pointer; font-weight: 600;">
+                            Pagar totalidad
+                        </button>
+                    </div>
+                    <input type="number" step="0.01" min="0.01" id="cobro-monto" class="form-control" placeholder="0.00" required oninput="calcularCambio()">
+                </div>
+
+                <!-- Método de Pago -->
+                <div class="form-group">
+                    <label for="cobro-metodo">Método de Pago *</label>
+                    <select id="cobro-metodo" class="form-control" required onchange="toggleMetodoEfectivo()">
+                        <option value="Efectivo">Efectivo</option>
+                        <option value="Tarjeta">Tarjeta (Débito / Crédito)</option>
+                    </select>
+                </div>
+
+                <!-- Bloque exclusivo para Efectivo (Cálculo de cambio) -->
+                <div id="bloque-efectivo" style="background: #f8fafc; border: 1px solid var(--border-color); padding: 14px; border-radius: 8px; margin-bottom: 20px;">
+                    <div class="form-group" style="margin-bottom: 10px;">
+                        <label for="efectivo-recibido">Efectivo entregado por el paciente ($)</label>
+                        <input type="number" step="0.01" id="efectivo-recibido" class="form-control" placeholder="0.00" oninput="calcularCambio()">
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 13px; font-weight: 600; color: var(--text-muted);">Cambio a devolver:</span>
+                        <strong id="efectivo-cambio" style="font-size: 16px; color: #16a34a;">$0.00</strong>
+                    </div>
+                </div>
+
+                <!-- Botones de Acción -->
+                <div style="display: flex; justify-content: flex-end; gap: 12px;">
+                    <button type="button" class="btn btn-secondary" onclick="cerrarModalCobro()">Cancelar</button>
+                    <button type="submit" id="btn-confirmar-cobro" class="btn btn-primary">Confirmar Cobro</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL DE HISTORIAL DE PAGOS / ABONOS -->
+    <div id="modal-historial" class="modal-overlay">
+        <div class="modal-content" style="max-width: 600px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h3 id="modal-historial-titulo">Historial de Pagos</h3>
+                <button type="button" onclick="cerrarModalHistorial()" style="background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-muted);">&times;</button>
+            </div>
+
+            <p id="modal-historial-subtitulo" style="color: var(--text-muted); font-size: 13px; margin-bottom: 16px;">
+                Detalle de los abonos registrados para esta cuenta
+            </p>
+
+            <table class="table-custom" style="margin-bottom: 20px;">
+                <thead>
+                    <tr>
+                        <th>N° Pago</th>
+                        <th>Fecha y Hora</th>
+                        <th>Método</th>
+                        <th style="text-align: right;">Monto Abonado</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-historial-body">
+                    <!-- Filas dinámicas -->
+                </tbody>
+            </table>
+
+            <div style="display: flex; justify-content: flex-end;">
+                <button type="button" class="btn btn-secondary" onclick="cerrarModalHistorial()">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE COMPROBANTE / CONFIRMACIÓN DE COBRO EXITOSO (FEEDBACK VISUAL NATIVO) -->
+    <div id="modal-exito-pago" class="modal-overlay">
+        <div class="modal-content" style="max-width: 480px; text-align: center;">
+            <div style="margin-bottom: 18px;">
+                <!-- Icono animado de éxito -->
+                <div style="width: 64px; height: 64px; background: #dcfce7; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; color: #15803d; box-shadow: 0 4px 12px rgba(22, 163, 74, 0.15);">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                </div>
+                <h3 id="exito-titulo" style="font-size: 20px; color: #166534; margin-bottom: 4px;">¡Cobro Registrado con Éxito!</h3>
+                <p id="exito-subtitulo" style="color: var(--text-muted); font-size: 13px;">El saldo de la cuenta ha sido actualizado correctamente.</p>
+            </div>
+
+            <!-- Tarjeta Tipo Comprobante de Cobro -->
+            <div style="background: #f8fafc; border: 1px dashed var(--border-color); border-radius: 10px; padding: 18px; margin-bottom: 22px; text-align: left;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                    <span style="color: var(--text-muted); font-size: 13px;">Folio de Cuenta:</span>
+                    <strong id="exito-folio" style="font-size: 13px; color: var(--accent);">#FAC-0001</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                    <span style="color: var(--text-muted); font-size: 13px;">Paciente:</span>
+                    <strong id="exito-paciente" style="font-size: 13px;">-</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                    <span style="color: var(--text-muted); font-size: 13px;">Método de Pago:</span>
+                    <span id="exito-metodo" class="user-pill" style="font-size: 11px;">Efectivo</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                    <span style="color: var(--text-muted); font-size: 13px;">Monto Abonado:</span>
+                    <strong id="exito-monto" style="font-size: 15px; color: #15803d;">+$0.00</strong>
+                </div>
+                <div id="exito-bloque-cambio" style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                    <span style="color: var(--text-muted); font-size: 13px;">Cambio Entregado:</span>
+                    <strong id="exito-cambio" style="font-size: 13px; color: #15803d;">$0.00</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid var(--border-color);">
+                    <span style="font-size: 13px; font-weight: 600; color: var(--text-muted);">Saldo Restante:</span>
+                    <span id="exito-saldo" style="font-size: 15px; font-weight: bold;">$0.00</span>
+                </div>
+            </div>
+
+            <!-- Botones de Acción -->
+            <div class="no-print" style="display: flex; justify-content: center; gap: 12px;">
+                <button type="button" class="btn btn-secondary" onclick="imprimirComprobante()" style="display: flex; align-items: center; gap: 6px;">
+                    🖨️ Imprimir Ticket
+                </button>
+                <button type="button" class="btn btn-primary" onclick="cerrarModalExito()">
+                    Aceptar y Continuar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenedor Global de Toasts -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Script del Módulo de Facturación -->
+    <script src="js/facturacion.js"></script>
+</body>
+</html>

@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MediCore - Módulo de Farmacia</title>
     <link rel="stylesheet" href="css/styles.css">
 </head>
@@ -9,16 +10,28 @@
     <div class="app-container">
         <!-- Menú Lateral -->
         <aside class="sidebar">
-            <div class="brand" style="display: flex; align-items: center; gap: 8px;">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="var(--accent)" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M19 3H5C3.89 3 3 3.89 3 5V19C3 20.11 3.89 21 5 21H19C20.11 21 21 20.11 21 19V5C21 3.89 20.11 3 19 3ZM17 13H13V17H11V13H7V11H11V7H13V11H17V13Z" />
-                </svg>
-                MediCore
+            <div>
+                <div class="brand" style="display: flex; align-items: center; gap: 8px;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="var(--accent)" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M19 3H5C3.89 3 3 3.89 3 5V19C3 20.11 3.89 21 5 21H19C20.11 21 21 20.11 21 19V5C21 3.89 20.11 3 19 3ZM17 13H13V17H11V13H7V11H11V7H13V11H17V13Z" />
+                    </svg>
+                    MediCore
+                </div>
+                <nav>
+                    <button id="nav-recetas" class="active" onclick="switchTab('recetas')">
+                        Recetas por Surtir
+                        <span id="badge-recetas-pendientes" class="badge badge-caducar" style="display: none; margin-left: 6px; font-size: 11px; padding: 2px 7px;">0</span>
+                    </button>
+                    <button id="nav-inventario" onclick="switchTab('inventario')">Control de Inventario</button>
+                    <button id="nav-entrada" onclick="switchTab('entrada')">Registrar Nuevo Lote</button>
+                </nav>
             </div>
-            <nav>
-                <button id="nav-inventario" class="active" onclick="switchTab('inventario')">Inventario</button>
-                <button id="nav-entrada" onclick="switchTab('entrada')">Nuevo Lote</button>
-            </nav>
+
+            <div>
+                <button onclick="cerrarSesion()" style="width: 100%; background: transparent; border: none; color: #f87171; padding: 12px 16px; text-align: left; font-size: 15px; border-radius: 8px; cursor: pointer; transition: background 0.2s ease;">
+                    Cerrar sesión
+                </button>
+            </div>
         </aside>
 
         <!-- Área Principal -->
@@ -27,10 +40,79 @@
                 <span id="nombre-usuario-header">Luis Ortega · Farmacia</span>
             </div>
 
-            <!-- TAB 1: CONSULTA DE INVENTARIO (HU9) -->
-            <section id="tab-inventario">
+            <!-- TAB 1: DESPACHO Y SURTIDO DE RECETAS (NUEVO) -->
+            <section id="tab-recetas">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <h2>Despacho y Surtido de Recetas</h2>
+                        <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">Recetas electrónicas emitidas por los médicos en espera de entrega al paciente</p>
+                    </div>
+                </div>
+
+                <!-- Resumen de Métricas Rápidas -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px;">
+                    <div class="card" style="margin-bottom: 0; padding: 18px; border-left: 4px solid #f59e0b;">
+                        <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Recetas Pendientes</span>
+                        <h3 id="stat-recetas-pendientes" style="font-size: 26px; color: #d97706; margin-top: 6px;">0</h3>
+                    </div>
+                    <div class="card" style="margin-bottom: 0; padding: 18px; border-left: 4px solid #10b981;">
+                        <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Recetas Surtidas</span>
+                        <h3 id="stat-recetas-surtidas" style="font-size: 26px; color: #059669; margin-top: 6px;">0</h3>
+                    </div>
+                    <div class="card" style="margin-bottom: 0; padding: 18px; border-left: 4px solid var(--accent);">
+                        <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">Total Emitidas</span>
+                        <h3 id="stat-recetas-total" style="font-size: 26px; color: var(--accent); margin-top: 6px;">0</h3>
+                    </div>
+                </div>
+
+                <!-- Buscador y Filtros de Recetas -->
+                <div class="card" style="margin-bottom: 16px; padding: 16px 24px;">
+                    <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 260px;">
+                            <input type="text" id="input-busqueda-recetas" class="form-control" placeholder="🔍 Buscar por folio (#1), paciente o diagnóstico..." oninput="filtrarRecetas()">
+                        </div>
+                        <div style="display: flex; gap: 8px;">
+                            <select id="select-filtro-recetas" class="form-control" style="width: auto; cursor: pointer;" onchange="filtrarRecetas()">
+                                <option value="Pendiente">Solo Pendientes</option>
+                                <option value="Surtida">Solo Surtidas</option>
+                                <option value="todas">Todas las Recetas</option>
+                            </select>
+                            <button class="btn btn-secondary" onclick="cargarRecetas()" title="Actualizar lista">
+                                Actualizar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabla de Recetas -->
+                <div class="card">
+                    <table class="table-custom">
+                        <thead>
+                            <tr>
+                                <th>Folio</th>
+                                <th>Fecha Emisión</th>
+                                <th>Paciente / Expediente</th>
+                                <th>Médico</th>
+                                <th>Diagnóstico</th>
+                                <th>Medicamentos Prescritos</th>
+                                <th>Estado</th>
+                                <th style="text-align: right;">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-recetas-body">
+                            <!-- Datos cargados dinámicamente -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- TAB 2: CONSULTA DE INVENTARIO (HU9) -->
+            <section id="tab-inventario" style="display: none;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
-                    <h2>Control de inventario</h2>
+                    <div>
+                        <h2>Control de inventario</h2>
+                        <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">Catálogo de existencias, lotes y niveles de stock</p>
+                    </div>
                     <button class="btn btn-primary" onclick="cargarInventario()">Actualizar lista</button>
                 </div>
 
@@ -54,39 +136,42 @@
                 </div>
             </section>
 
-            <!-- TAB 2: REGISTRAR ENTRADA DE MEDICAMENTO (HU15) -->
+            <!-- TAB 3: REGISTRAR ENTRADA DE MEDICAMENTO (HU15) -->
             <section id="tab-entrada" style="display: none;">
-                <h2>Registrar entrada de medicamentos</h2>
-                <br>
+                <div style="margin-bottom: 24px;">
+                    <h2>Registrar entrada de medicamentos</h2>
+                    <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">Alta de nuevo lote o medicamento al catálogo de farmacia</p>
+                </div>
+
                 <div class="card" style="max-width: 600px;">
                     <form id="form-medicamento" onsubmit="registrarMedicamento(event)">
                         <div class="form-group">
-                            <label>Nombre del medicamento</label>
+                            <label>Nombre del medicamento *</label>
                             <input type="text" id="nombre" class="form-control" placeholder="Ej. Ibuprofeno 400 mg" required>
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
                             <div class="form-group">
-                                <label>Existencia inicial</label>
-                                <input type="number" id="existencia" class="form-control" placeholder="50" required>
+                                <label>Existencia inicial *</label>
+                                <input type="number" id="existencia" class="form-control" placeholder="50" min="1" required>
                             </div>
                             <div class="form-group">
-                                <label>Stock mínimo</label>
-                                <input type="number" id="stockMinimo" class="form-control" placeholder="20" required>
+                                <label>Stock mínimo *</label>
+                                <input type="number" id="stockMinimo" class="form-control" placeholder="20" min="1" required>
                             </div>
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
                             <div class="form-group">
-                                <label>Número de lote</label>
+                                <label>Número de lote *</label>
                                 <input type="text" id="lote" class="form-control" placeholder="L-2402" required>
                             </div>
                             <div class="form-group">
-                                <label>Fecha de caducidad</label>
+                                <label>Fecha de caducidad *</label>
                                 <input type="date" id="caducidad" class="form-control" required>
                             </div>
                         </div>
                         <div class="form-group">
-                            <label>Precio unitario ($)</label>
-                            <input type="number" step="0.01" id="precio" class="form-control" placeholder="110.00" required>
+                            <label>Precio unitario ($) *</label>
+                            <input type="number" step="0.01" id="precio" class="form-control" placeholder="110.00" min="0" required>
                         </div>
                         <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px;">
                             <button type="button" class="btn btn-secondary" onclick="switchTab('inventario')">Cancelar</button>
@@ -97,6 +182,63 @@
             </section>
         </main>
     </div>
+
+    <!-- MODAL DE SURTIDO DE RECETA -->
+    <div id="modal-surtir" class="modal-overlay">
+        <div class="modal-content" style="max-width: 620px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h3 id="modal-surtir-titulo">Surtir Receta Médica</h3>
+                <button type="button" onclick="cerrarModalSurtir()" style="background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-muted);">&times;</button>
+            </div>
+
+            <!-- Banner de Alerta en Modal -->
+            <div id="modal-surtir-alert" class="form-alert"></div>
+
+            <!-- Información General de la Receta -->
+            <div style="background: var(--bg-main); padding: 14px; border-radius: 8px; margin-bottom: 18px;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                    <span style="color: var(--text-muted); font-size: 13px;">Paciente:</span>
+                    <strong id="modal-paciente" style="font-size: 13px;">-</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                    <span style="color: var(--text-muted); font-size: 13px;">Médico que prescribió:</span>
+                    <strong id="modal-medico" style="font-size: 13px;">-</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                    <span style="color: var(--text-muted); font-size: 13px;">Diagnóstico:</span>
+                    <strong id="modal-diagnostico" style="font-size: 13px; color: var(--text-primary);">-</strong>
+                </div>
+            </div>
+
+            <!-- Tabla de Medicamentos a Surtir -->
+            <h4 style="font-size: 14px; margin-bottom: 10px; color: var(--text-muted);">Medicamentos solicitados y disponibilidad:</h4>
+            <table class="table-custom" style="margin-bottom: 20px; font-size: 13px;">
+                <thead>
+                    <tr>
+                        <th>Medicamento</th>
+                        <th>Indicaciones</th>
+                        <th>Cant. Pedida</th>
+                        <th>Stock Actual</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-modal-detalles-body">
+                    <!-- Filas dinámicas -->
+                </tbody>
+            </table>
+
+            <!-- Botones de Acción -->
+            <div style="display: flex; justify-content: flex-end; gap: 12px;">
+                <button type="button" class="btn btn-secondary" onclick="cerrarModalSurtir()">Cerrar</button>
+                <button type="button" id="btn-confirmar-surtido" class="btn btn-primary" onclick="confirmarSurtido()">
+                    Confirmar Entrega y Descontar Stock
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenedor de Toasts -->
+    <div id="toast-container" class="toast-container"></div>
 
     <script src="js/farmacia.js"></script>
 </body>
